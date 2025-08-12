@@ -11,6 +11,7 @@ import requests
 import trafilatura
 from mcp.server.fastmcp import FastMCP
 from youtube_transcript_api import NoTranscriptFound, YouTubeTranscriptApi
+from bs4 import BeautifulSoup
 
 logging.basicConfig(
     level=logging.INFO,
@@ -54,6 +55,21 @@ def query_search(query: str, max_results: int = 3) -> list[str]:
         logger.info(f"An unexpected error occurred during search for '{query}': {e}")
         return []
 
+def convert_seconds_to_words(seconds):
+    seconds = int(seconds)
+    minutes, seconds = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+
+    time_parts = []
+    if hours > 0:
+        time_parts.append(f"{hours} hour{'s' if hours > 1 else ''}")
+    if minutes > 0:
+        time_parts.append(f"{minutes} minute{'s' if minutes > 1 else ''}")
+    if seconds > 0:
+        time_parts.append(f"{seconds} second{'s' if seconds > 1 else ''}")
+
+    return ' '.join(time_parts)
+
 def extract_youtube_transcript(url: str) -> str:
     """Extracts the transcript from a YouTube video."""
     try:
@@ -66,8 +82,30 @@ def extract_youtube_transcript(url: str) -> str:
         if not video_id:
             return "Error: Could not parse YouTube video ID from URL."
 
-        transcript_list = YouTubeTranscriptApi.get_transcript(video_id)
-        transcript = " ".join([d['text'] for d in transcript_list])
+        video_title = None            
+        channel_name = "Not Found" # Default value
+
+        if os.getenv("YT_METADATA") is True or os.getenv("YT_METADATA") is None:
+            r = requests.get(url)
+            soup = BeautifulSoup(r.content, "html.parser")
+            title_link = soup.find_all(name="title")[0]
+            channel_name_tag = soup.find('link', itemprop='name')
+            channel_name = channel_name_tag['content']
+            video_title = title_link.text
+            logger.info(f"Title: {video_title}")
+            logger.info(f"Channel: {channel_name}")
+
+        transcript_api = YouTubeTranscriptApi()
+        transcript_details = transcript_api.fetch(video_id)
+        
+        transcript = "-----\n"
+        transcript += f"{'Title: ' + video_title if video_title is not None else ''}\n"
+        transcript += f"{'Channel: ' + channel_name if channel_name is not None else ''}\n"
+        transcript += f"Video duration: {convert_seconds_to_words(transcript_details.snippets[-1].duration + transcript_details.snippets[-1].start)}\n"
+        transcript += f"Language: {transcript_details.language}\n"
+        transcript += f"Transcript: \n{' '.join([snippet.text for snippet in transcript_details])}\n-----"
+
+        logger.info(transcript)
         return transcript
     except NoTranscriptFound:
         return "Error: No transcript available for this YouTube video."
