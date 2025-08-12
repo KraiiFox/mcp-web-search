@@ -122,7 +122,8 @@ async def extract_page_content(url: str) -> str:
 async def web_search(query: str, max_results: int = 3) -> str:
     """
     Performs a web search for a given query, fetches content from the top
-    results, and returns a formatted summary.
+    results and returns them. 
+    Best used for finding up-to-date, time-sensitive information that you are unsure about.
 
     Args:
         query: The search query string.
@@ -154,14 +155,12 @@ async def web_search(query: str, max_results: int = 3) -> str:
     for i, (url, content) in enumerate(zip(search_urls, extracted_contents)):
         if content and not content.startswith("Error:"):
             has_content = True
-            #summary = (content[:750] + '...') if len(content) > 750 else content
             formatted_output.append(f"Source [{i+1}]\nContent: {content}\n")
         else:
-            # Include information about failed extractions
             formatted_output.append(f"Source [{i+1}]: {url}\nContent: Could not extract content. ({content})\n")
     
     if not has_content:
-         return "Web search performed, but no usable content could be extracted from the results."
+         return "No usable content could be extracted from the web search results."
 
     return "---\n".join(formatted_output)
 
