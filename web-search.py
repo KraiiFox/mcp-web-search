@@ -3,12 +3,14 @@ An MCP server providing tools for web search and content extraction.
 """
 
 import asyncio
+from copy import deepcopy
 import os
 from urllib.parse import quote, urlparse
 
 import logging
 import requests
 import trafilatura
+from trafilatura.settings import DEFAULT_CONFIG
 from mcp.server.fastmcp import FastMCP
 from youtube_transcript_api import NoTranscriptFound, YouTubeTranscriptApi
 from bs4 import BeautifulSoup
@@ -22,10 +24,15 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Ensure trafilatura uses the correct configuration
+my_config = deepcopy(DEFAULT_CONFIG)
+my_config['DEFAULT']['DOWNLOAD_TIMEOUT'] = '5'
+my_config['DEFAULT']['USER_AGENTS'] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0"
+
 # --- MCP Server Setup ---
 mcp = FastMCP(
     name="WebSearchTools",
-    title="Web Search and Content Extraction Tools"
+    #title="Web Search and Content Extraction Tools"
 )
 
 # --- Helper Functions ---
@@ -115,7 +122,7 @@ def extract_youtube_transcript(url: str) -> str:
 def extract_text_from_web(url: str) -> str:
     """Extracts main text content from a standard web page."""
     try:
-        downloaded = trafilatura.fetch_url(url, no_ssl=True)
+        downloaded = trafilatura.fetch_url(url, no_ssl=True, config=my_config)
         if not downloaded:
             return "Error: Failed to download page content."
         
